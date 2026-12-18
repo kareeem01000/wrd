@@ -29,8 +29,8 @@
 
   // ---------- flowers ----------
   var ROSES = [
-    { x: 500, y: 760, r: 290, photo: 0, crop: [0.32, 0.045, 0.835, 0.335] },
-    { x: 192, y: 690, r: 96, photo: 1, crop: [0.33, 0.02, 0.845, 0.31] },
+    { x: 500, y: 760, r: 290, photo: 0, crop: [0.2225, 0.02, 0.8975, 0.40] },
+    { x: 192, y: 690, r: 96, photo: 1, crop: [0.19, 0.0, 0.865, 0.38] },
     { x: 808, y: 680, r: 99, photo: 0, crop: [0.36, 0.04, 0.80, 0.30] }
   ];
   var LILIES = [
@@ -40,6 +40,7 @@
   var WRAP = { apex: [500, 1520], tl: [352, 1058], tr: [648, 1058] };
   var FLY = { x: 500, y: 175 };
 
+  var RV = 0;             // 0 = letters, 1 = photograph
   var photos = [];        // processed grayscale canvases
   var photoReady = false;
 
@@ -58,12 +59,15 @@
     var S = 300;
     c.width = S; c.height = S;
     var x = c.getContext('2d');
-    if (!img) { x.fillStyle = '#888'; x.fillRect(0, 0, S, S); return c; }
+    if (!img) { x.fillStyle = '#888'; x.fillRect(0, 0, S, S); c._color = c; return c; }
     var sx = crop[0] * img.width, sy = crop[1] * img.height;
     var sw = crop[2] * img.width, sh = crop[3] * img.height;
     var side = Math.min(sw, sh);
     sx += (sw - side) / 2; sy += (sh - side) / 2;
     x.drawImage(img, sx, sy, side, side, 0, 0, S, S);
+    var cc = document.createElement('canvas');
+    cc.width = S; cc.height = S;
+    cc.getContext('2d').drawImage(c, 0, 0);
     var d = x.getImageData(0, 0, S, S), p = d.data;
     // grayscale
     var hist = new Uint32Array(256), i;
@@ -108,6 +112,22 @@
       p[i + 3] = 255;
     }
     x.putImageData(d, 0, 0);
+    c._color = cc;
+    // soft-edged copy so the photograph can dissolve into the dark
+    var mk = document.createElement('canvas');
+    mk.width = S; mk.height = S;
+    var mx = mk.getContext('2d');
+    mx.drawImage(cc, 0, 0);
+    var rg = mx.createRadialGradient(S / 2, S / 2, S * 0.16, S / 2, S / 2, S * 0.5);
+    rg.addColorStop(0, 'rgba(0,0,0,1)');
+    rg.addColorStop(0.50, 'rgba(0,0,0,1)');
+    rg.addColorStop(0.70, 'rgba(0,0,0,0.62)');
+    rg.addColorStop(0.86, 'rgba(0,0,0,0.12)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    mx.globalCompositeOperation = 'destination-in';
+    mx.fillStyle = rg;
+    mx.fillRect(0, 0, S, S);
+    c._mask = mk;
     return c;
   }
 
@@ -130,6 +150,7 @@
     g.clip();
     // photo fill
     if (photoReady && photos[R.photo]) {
+      g.globalAlpha = 1 - RV;
       g.drawImage(photos[R.photo], cx - r, cy - r, r * 2, r * 2);
       g.globalCompositeOperation = 'color';
       g.fillStyle = '#c9929c';
@@ -138,11 +159,18 @@
       g.fillStyle = '#f0d6d8';
       g.fillRect(cx - r, cy - r, r * 2, r * 2);
       g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+      if (RV > 0.001 && photos[R.photo]._mask) {
+        g.globalAlpha = RV;
+        g.drawImage(photos[R.photo]._mask, cx - r, cy - r, r * 2, r * 2);
+        g.globalAlpha = 1;
+      }
     } else {
       g.fillStyle = '#b07c86';
       g.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
     // outer petal ring: frames the face so the head reads as a rose
+    g.globalAlpha = 1 - RV;
     for (var pp = 0; pp < 7; pp++) {
       var pa = (pp / 7) * Math.PI * 2 + 0.35 + R.x * 0.01;
       g.save();
@@ -158,10 +186,12 @@
       g.restore();
     }
     // rim vignette so it reads as a bloom
-    var grd = g.createRadialGradient(cx, cy, r * 0.45, cx, cy, r);
+    var grd = g.createRadialGradient(cx, cy, r * 0.20, cx, cy, r);
     grd.addColorStop(0, 'rgba(0,0,0,0)');
-    grd.addColorStop(0.86, 'rgba(30,10,16,0.10)');
-    grd.addColorStop(1, 'rgba(12,5,9,0.72)');
+    grd.addColorStop(0.55, 'rgba(10,6,8,' + (0.02 + 0.10 * RV).toFixed(3) + ')');
+    grd.addColorStop(0.72, 'rgba(8,5,7,' + (0.08 + 0.42 * RV).toFixed(3) + ')');
+    grd.addColorStop(0.90, 'rgba(6,4,6,' + (0.42 + 0.56 * RV).toFixed(3) + ')');
+    grd.addColorStop(1, 'rgba(4,3,4,1)');
     g.fillStyle = grd;
     g.fillRect(cx - r, cy - r, r * 2, r * 2);
     // petal separations at the rim only
@@ -176,7 +206,8 @@
       g.fillRect(cx - r, cy - r, r * 2, r * 2);
       g.restore();
     }
-    g.strokeStyle = 'rgba(28,10,14,0.42)';
+    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(28,10,14,' + (0.42 * (1 - RV)).toFixed(3) + ')';
     g.lineWidth = r * 0.055;
     for (var i = 0; i < 7; i++) {
       var a0 = (i / 7) * Math.PI * 2 + R.x * 0.01;
@@ -326,6 +357,7 @@
       ictx.strokeStyle = 'rgb(' + id + ',0,0)';
     }
 
+    sctx.globalAlpha = 1 - RV;
     // stems first
     var apexX = WRAP.apex[0], apexY = WRAP.apex[1] - 40;
     var targets = ROSES.concat(LILIES);
@@ -361,6 +393,7 @@
       ictx.restore();
     }
 
+    sctx.globalAlpha = 1;
     // roses
     for (var q = 0; q < ROSES.length; q++) {
       var R = ROSES[q];
@@ -374,7 +407,9 @@
 
     // butterfly
     if (grow > 0.05) {
+      sctx.globalAlpha = 1 - RV;
       fly(sctx, t, Math.min(1, grow * 1.6));
+      sctx.globalAlpha = 1;
       ictx.beginPath();
       ictx.arc(FLY.x, FLY.y, 78, 0, 7);
       ictx.fillStyle = 'rgb(' + R_FLY + ',0,0)';
@@ -431,7 +466,7 @@
 
   // ---------- camera / loop ----------
   var t0 = 0, raf = 0, last = 0, frozen = -1;
-  var DUR = 17.0;
+  var DUR = 18.6;
 
   function ease(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -453,11 +488,18 @@
     ctx.fillRect(0, 0, w, h);
 
     var grow = clamp((t - 0.35) / 4.3);
-    var zp = clamp((t - 5.6) / 9.6);
-    var z = 1 + 1.0 * ease(zp);
+    var zp = clamp((t - 5.6) / 8.4);
+    var rv = clamp((t - 14.0) / 2.3);
+    rv = rv * rv * (3 - 2 * rv);
+    var z = 1 + 1.25 * ease(zp) + 0.25 * rv;
+    RV = rv;
 
     scene(t, ease(grow));
-    codeLayer(t);
+    if (rv < 0.999) {
+      ctx.globalAlpha = 1 - rv;
+      codeLayer(t);
+      ctx.globalAlpha = 1;
+    }
 
     // darken the code behind the art
     var gx = w * 0.5, gy = h * 0.52;
@@ -469,9 +511,9 @@
 
     // world -> screen
     var viewH = Math.max(H, W * h / w);
-    var cell = Math.max(6.2, Math.min(8.2, w / 52));
+    var cell = Math.max(5.2, Math.min(7.4, w / 63));
     var cx = 500 + (500 - 500) * ease(zp);
-    var cy = 880 + (740 - 880) * ease(zp);
+    var cy = 880 + (768 - 880) * ease(zp);
 
     var sd = sctx.getImageData(0, 0, SHAPE_W, SHAPE_H).data;
     var idd = ictx.getImageData(0, 0, ID_W, ID_H).data;
@@ -515,12 +557,23 @@
         var boost = Math.min(255 / mx, 1.9);
         ctx.fillStyle = 'rgba(' + (r0 * boost | 0) + ',' + (g0 * boost | 0) + ',' + (b0 * boost | 0) + ',' + alpha.toFixed(3) + ')';
         ctx.font = (cell * 0.92) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.globalAlpha = alpha * 0.55;
+        ctx.globalAlpha = alpha * 0.55 * (1 - rv);
         ctx.fillRect(px - cell * 0.5, py - cell * 0.5, cell * 0.99, cell * 0.99);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = 1 - rv;
         ctx.font = (cell * 0.92) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText(ch, px, py);
+        ctx.globalAlpha = 1;
       }
+    }
+
+    // letters resolve into the photograph, same crop, same framing
+    if (rv > 0.001) {
+      var S2 = h * z / viewH;
+      ctx.globalAlpha = rv;
+      ctx.drawImage(shape, 0, 0, SHAPE_W, SHAPE_H,
+        (-cx) * S2 + w / 2, (-cy) * S2 + h / 2,
+        (SHAPE_W / kx) * S2, (SHAPE_H / ky) * S2);
+      ctx.globalAlpha = 1;
     }
 
     // watermark
@@ -530,7 +583,7 @@
     ctx.fillText('for maha', w * 0.055, h * 0.93);
 
     // fade in / out
-    var fadeA = Math.min(1, t / 0.6) * (t > DUR - 1.1 ? Math.max(0, (DUR - t) / 1.1) : 1);
+    var fadeA = Math.min(1, t / 0.6) * (t > DUR - 0.55 ? Math.max(0, (DUR - t) / 0.55) : 1);
     if (fadeA < 1) {
       ctx.fillStyle = 'rgba(0,0,0,' + (1 - fadeA).toFixed(3) + ')';
       ctx.fillRect(0, 0, w, h);
@@ -651,25 +704,6 @@
     var m = /[?&]t=([0-9.]+)/.exec(location.search);
     if (m) frozen = parseFloat(m[1]);
     if (artMode || frozen >= 0) {
-      if (frozen >= 0) {
-        var sd2 = sctx.getImageData(0,0,SHAPE_W,SHAPE_H).data;
-        var hist = new Array(8).fill(0), n2 = 0;
-        var cxp = (500*SHAPE_W/W)|0, cyp = (800*SHAPE_H/H)|0, rr = (200*SHAPE_W/W)|0;
-        for (var yy=-rr; yy<rr; yy+=2) for (var xx=-rr; xx<rr; xx+=2) {
-          var sx2=cxp+xx, sy2=cyp+yy;
-          if (sx2<0||sy2<0||sx2>=SHAPE_W||sy2>=SHAPE_H) continue;
-          if (xx*xx+yy*yy > rr*rr) continue;
-          var si3=(sy2*SHAPE_W+sx2)*4;
-          var l2=0.299*sd2[si3]+0.587*sd2[si3+1]+0.114*sd2[si3+2];
-          hist[Math.min(7,(l2/32)|0)]++; n2++;
-        }
-        var prof=[];
-        for (var q2=0;q2<16;q2++){
-          var sxp2=(320-100+q2*13), syp2=512;
-          var si4=(syp2*SHAPE_W+sxp2)*4;
-          prof.push(Math.round(0.299*sd2[si4]+0.587*sd2[si4+1]+0.114*sd2[si4+2]));
-        }
-      }
       draw(frozen);
       return;
     }
