@@ -29,16 +29,16 @@
 
   // ---------- flowers ----------
   var ROSES = [
-    { x: 500, y: 800, r: 216, photo: 0, crop: [0.40, 0.10, 0.62, 0.35] },
-    { x: 282, y: 706, r: 156, photo: 1, crop: [0.36, 0.075, 0.66, 0.375] },
-    { x: 722, y: 730, r: 166, photo: 0, crop: [0.44, 0.115, 0.52, 0.29] }
+    { x: 500, y: 760, r: 290, photo: 0, crop: [0.32, 0.045, 0.835, 0.335] },
+    { x: 192, y: 690, r: 96, photo: 1, crop: [0.33, 0.02, 0.845, 0.31] },
+    { x: 808, y: 680, r: 99, photo: 0, crop: [0.36, 0.04, 0.80, 0.30] }
   ];
   var LILIES = [
-    { x: 386, y: 468, r: 116, rot: 0.4 },
-    { x: 624, y: 444, r: 122, rot: 1.9 }
+    { x: 255, y: 450, r: 92, rot: 0.4 },
+    { x: 745, y: 440, r: 95, rot: 1.9 }
   ];
-  var WRAP = { apex: [500, 1620], tl: [316, 1052], tr: [684, 1052] };
-  var FLY = { x: 500, y: 190 };
+  var WRAP = { apex: [500, 1520], tl: [352, 1058], tr: [648, 1058] };
+  var FLY = { x: 500, y: 175 };
 
   var photos = [];        // processed grayscale canvases
   var photoReady = false;
@@ -72,6 +72,28 @@
       var v = gg | 0;
       p[i] = p[i + 1] = p[i + 2] = v;
       hist[v]++;
+    }
+    // local contrast (unsharp) so brows, eyes, lips and jaw separate
+    var bw = Math.max(3, Math.round(S / 26)), tmp = new Float32Array(S * S), bl = new Float32Array(S * S);
+    for (var yy = 0; yy < S; yy++) {
+      var acc = 0, rad = bw, row = yy * S;
+      for (var xx = -rad; xx <= rad; xx++) acc += p[row + Math.min(S - 1, Math.max(0, xx))];
+      for (var xx2 = 0; xx2 < S; xx2++) {
+        tmp[row + xx2] = acc / (2 * rad + 1);
+        acc += p[row + Math.min(S - 1, xx2 + rad + 1)] - p[row + Math.max(0, xx2 - rad)];
+      }
+    }
+    for (var xx3 = 0; xx3 < S; xx3++) {
+      var acc2 = 0, rad2 = bw;
+      for (var yy2 = -rad2; yy2 <= rad2; yy2++) acc2 += tmp[Math.min(S - 1, Math.max(0, yy2)) * S + xx3];
+      for (var yy3 = 0; yy3 < S; yy3++) {
+        bl[yy3 * S + xx3] = acc2 / (2 * rad2 + 1);
+        acc2 += tmp[Math.min(S - 1, yy3 + rad2 + 1) * S + xx3] - tmp[Math.max(0, yy3 - rad2) * S + xx3];
+      }
+    }
+    for (i = 0; i < p.length; i += 4) {
+      var hi2 = p[i] + (p[i] - bl[i >> 2]) * 0.5;
+      p[i] = p[i + 1] = p[i + 2] = Math.max(0, Math.min(255, Math.round(hi2)));
     }
     // histogram equalisation: makes the face read in letters
     var cum = new Uint32Array(256), total = S * S, sum = 0;
@@ -124,14 +146,14 @@
     for (var pp = 0; pp < 7; pp++) {
       var pa = (pp / 7) * Math.PI * 2 + 0.35 + R.x * 0.01;
       g.save();
-      g.translate(cx + Math.cos(pa) * r * 0.82, cy + Math.sin(pa) * r * 0.82);
+      g.translate(cx + Math.cos(pa) * r * 0.90, cy + Math.sin(pa) * r * 0.90);
       g.rotate(pa + Math.PI / 2);
       var pg = g.createLinearGradient(0, -r * 0.5, 0, r * 0.5);
-      pg.addColorStop(0, 'rgba(228,170,178,0.92)');
-      pg.addColorStop(1, 'rgba(126,66,78,0.92)');
+      pg.addColorStop(0, 'rgba(240,186,192,0.95)');
+      pg.addColorStop(1, 'rgba(146,78,90,0.95)');
       g.fillStyle = pg;
       g.beginPath();
-      g.ellipse(0, 0, r * 0.34, r * 0.26, 0, 0, 7);
+      g.ellipse(0, 0, r * 0.30, r * 0.22, 0, 0, 7);
       g.fill();
       g.restore();
     }
@@ -234,9 +256,9 @@
   function paper(g) {
     var a = WRAP.apex, tl = WRAP.tl, tr = WRAP.tr;
     var grd = g.createLinearGradient(tl[0], tl[1], tr[0], a[1]);
-    grd.addColorStop(0, '#5f4b48');
-    grd.addColorStop(0.45, '#8b736d');
-    grd.addColorStop(1, '#4c3b39');
+    grd.addColorStop(0, '#5a4744');
+    grd.addColorStop(0.45, '#846d67');
+    grd.addColorStop(1, '#4a3936');
     g.fillStyle = grd;
     g.beginPath();
     g.moveTo(tl[0], tl[1]);
@@ -255,9 +277,9 @@
       g.stroke();
     }
     var sh = g.createLinearGradient(0, tl[1], 0, a[1]);
-    sh.addColorStop(0, 'rgba(0,0,0,0.55)');
+    sh.addColorStop(0, 'rgba(0,0,0,0.42)');
     sh.addColorStop(0.5, 'rgba(0,0,0,0.05)');
-    sh.addColorStop(1, 'rgba(0,0,0,0.35)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.20)');
     g.fillStyle = sh;
     g.beginPath();
     g.moveTo(tl[0], tl[1]);
@@ -432,7 +454,7 @@
 
     var grow = clamp((t - 0.35) / 4.3);
     var zp = clamp((t - 5.6) / 9.6);
-    var z = 1 + 1.45 * ease(zp);
+    var z = 1 + 1.0 * ease(zp);
 
     scene(t, ease(grow));
     codeLayer(t);
@@ -447,9 +469,9 @@
 
     // world -> screen
     var viewH = Math.max(H, W * h / w);
-    var cell = Math.max(8.5, Math.min(11, w / 42));
-    var cx = 500 + (505 - 500) * ease(zp);
-    var cy = 889 + (782 - 889) * ease(zp);
+    var cell = Math.max(6.2, Math.min(8.2, w / 52));
+    var cx = 500 + (500 - 500) * ease(zp);
+    var cy = 880 + (740 - 880) * ease(zp);
 
     var sd = sctx.getImageData(0, 0, SHAPE_W, SHAPE_H).data;
     var idd = ictx.getImageData(0, 0, ID_W, ID_H).data;
@@ -482,7 +504,7 @@
         if (ch === ' ') continue;
 
         var al = (lum - 40) / 200;
-        al = (al - 0.16) / 0.58;
+        al = (al - 0.10) / 0.62;
         if (al <= 0) continue;
         if (al > 1) al = 1;
         al = al * al * (3 - 2 * al);
@@ -496,6 +518,7 @@
         ctx.globalAlpha = alpha * 0.55;
         ctx.fillRect(px - cell * 0.5, py - cell * 0.5, cell * 0.99, cell * 0.99);
         ctx.globalAlpha = 1;
+        ctx.font = (cell * 0.92) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText(ch, px, py);
       }
     }
