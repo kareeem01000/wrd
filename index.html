@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000000">
+<title>bouquet</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #000;
+    color: #e8e2dc;
+    height: 100%;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Naskh Arabic", Tahoma, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  #stage {
+    display: block;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    touch-action: manipulation;
+  }
+  .bar {
+    flex: 0 0 auto;
+    padding: 14px 20px calc(16px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: #000;
+  }
+  .cap {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #b9aca4;
+    letter-spacing: 0;
+  }
+  .cap b {
+    display: block;
+    color: #e9d9d4;
+    font-weight: 500;
+    font-size: 17px;
+    margin-bottom: 2px;
+  }
+  .hint {
+    margin: 6px 20px 0;
+    font-size: 12px;
+    color: #6b625d;
+  }
+  #sound {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 1px solid #2c2724;
+    background: #0b0a09;
+    color: #8d827c;
+    font: inherit;
+    font-size: 12px;
+    padding: 9px 13px;
+    border-radius: 999px;
+    min-height: 40px;
+    cursor: pointer;
+  }
+  #sound[aria-pressed="true"] { color: #e9d9d4; border-color: #4a3f3a; }
+  @media (min-width: 720px) {
+    body { align-items: center; }
+    #stage { width: min(100vw, 46vh); }
+    .bar, .hint { width: min(100vw, 46vh); }
+  }
+</style>
+</head>
+<body>
+  <canvas id="stage" aria-label="بوكيه ورد مرسوم بحروف"></canvas>
+  <div class="bar">
+    <p class="cap"><b>ورد مش بيدبل</b>كل وردة في البوكيه ده معمولة من صورة مها</p>
+    <button id="sound" type="button" aria-pressed="false">موسيقى</button>
+  </div>
+  <p class="hint">دوس على الصورة ترجع من الأول</p>
+  <script src="./art.js"></script>
+</body>
+</html>
